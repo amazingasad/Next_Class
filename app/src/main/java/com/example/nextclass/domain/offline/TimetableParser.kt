@@ -96,32 +96,59 @@ object TimetableParser {
 
     // ---- Course title list ---------------------------------------------------------
 
-    private val TITLE_LINE = Regex(
-        "^(?:\\d{1,3}[.)]?\\s+)?([A-Za-z]{2,5}\\s?-?\\d{3,4}[A-Za-z]?)\\s*[-:.)]?\\s+(\\p{L}[\\p{L}0-9 &,'()-]{4,})$",
-    )
-    private val TRAILING_CREDIT = Regex("\\s+\\d+(?:\\.\\d+)?(?:\\s+(?:Theory|Sessional|Lab|Credit|Credits))?$", RegexOption.IGNORE_CASE)
+    private val CODE_IN_LINE = Regex("(?<![A-Za-z0-9])([A-Za-z]{2,5}\\s?-?\\d{3,4}[A-Za-z]?)(?![A-Za-z0-9])")
+    private val GRID_WORDS = Regex("\\b(?:sec|sem|semester)\\b", RegexOption.IGNORE_CASE)
+    private val SERIAL = Regex("^\\d{1,3}[.)]?\\s+")
+    private val CREDIT_WORDS = Regex("^(?:\\d+(?:\\.\\d+)?|theory|sessional|lab|credit|credits|hrs?|hours?|core|elective|compulsory|mandatory)$", RegexOption.IGNORE_CASE)
+    private val HEADER_WORDS = Regex("course|code|title|name|credit|serial|sl|no\\.?|type|hours?", RegexOption.IGNORE_CASE)
 
     /**
-     * Looks for printed "CSE 3101  Software Engineering" lines. Timetable cells never carry a title on the
-     * same line as the code, so a hit with a real word after the code is a course list entry.
+     * Reads a printed course list such as "CSE 3101  Software Engineering  3.00". The title may follow the code,
+     * come before it, or sit on the next line under it. Rows that carry two codes are timetable cells and are skipped.
      */
     fun readCourses(pages: List<OfflinePage>): List<Course> =
-        findTitles(pages).map { (code, title) -> Course(code, title) }
+        findTitles(pages, loose = true).map { (code, title) -> Course(code, title) }
 
-    private fun findTitles(pages: List<OfflinePage>): Map<String, String> {
+    private fun cleanTitle(raw: String): String {
+        var words = raw.replace(Regex("[|;]+"), " ").replace(Regex("\\s+"), " ").trim().split(' ').filter { it.isNotEmpty() }
+        while (words.isNotEmpty() && CREDIT_WORDS.matches(words.last())) words = words.dropLast(1)
+        while (words.isNotEmpty() && (CREDIT_WORDS.matches(words.first()) || words.first() in setOf("-", ":", ".", ")"))) words = words.drop(1)
+        return words.joinToString(" ").trim(' ', '-', ':', ',')
+    }
+
+    private fun looksLikeTitle(title: String): Boolean {
+        if (title.length < 4) return false
+        if (title.any { it == '/' }) return false
+        if (CODE_IN_LINE.containsMatchIn(title)) return false
+        if (HEADER_WORDS.matches(title.trim())) return false
+        return title.split(' ').any { w -> w.count { it.isLetter() } >= 4 }
+    }
+
+    private fun findTitles(pages: List<OfflinePage>, loose: Boolean = false): Map<String, String> {
         val titles = LinkedHashMap<String, String>()
         for (page in pages) {
-            for (line in lineClusters(page.words)) {
-                var text = line.joinToString(" ") { it.text }.replace(Regex("\\s+"), " ").trim()
-                text = TRAILING_CREDIT.replace(text, "").trim()
-                val match = TITLE_LINE.matchEntire(text) ?: continue
-                val title = match.groupValues[2].trim()
-                val words = title.split(' ')
-                val hasWord = words.any { w -> w.length >= 3 && w.any { it.isLowerCase() } }
-                val hasSecondCode = words.any { CODE.matches(it) } ||
-                    Regex("[A-Za-z]{2,5}\\s?-?\\d{3,4}").containsMatchIn(title)
-                if (!hasWord || hasSecondCode) continue
-                titles.putIfAbsent(CourseCodes.pretty(match.groupValues[1].trim()), title)
+            val lines = lineClusters(page.words).map { line ->
+                line.joinToString(" ") { it.text }.replace(Regex("\\s+"), " ").trim()
+            }
+            lines.forEachIndexed { index, rawLine ->
+                val text = SERIAL.replace(rawLine, "")
+                val codes = CODE_IN_LINE.findAll(text).toList()
+                if (codes.size != 1) return@forEachIndexed
+                val code = codes.single()
+                if (Regex("^(?:lab|sec|room|hall|sem|rm)", RegexOption.IGNORE_CASE).containsMatchIn(code.groupValues[1])) return@forEachIndexed
+                var title = cleanTitle(text.substring(code.range.last + 1))
+                if (loose && !looksLikeTitle(title)) title = cleanTitle(text.substring(0, code.range.first))
+                if (loose && !looksLikeTitle(title)) {
+                    val next = lines.getOrNull(index + 1).orEmpty()
+                    if (next.isNotBlank() && !CODE_IN_LINE.containsMatchIn(next)) title = cleanTitle(next)
+                }
+                if (!looksLikeTitle(title) || GRID_WORDS.containsMatchIn(title)) return@forEachIndexed
+                val titleWords = title.split(' ')
+                if (titleWords.size > 9) return@forEachIndexed
+                val wordy = titleWords.count { w -> w.count { it.isLetter() } >= 4 }
+                val lowered = titleWords.any { w -> w.length >= 4 && w.any { it.isLowerCase() } }
+                if (!lowered && !(loose && wordy >= 2)) return@forEachIndexed
+                titles.putIfAbsent(CourseCodes.pretty(code.groupValues[1].trim()), title)
             }
         }
         return titles

@@ -842,7 +842,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (found.isEmpty()) {
                     Result.failure(
                         IllegalStateException(
-                            "No course codes with titles were found on this phone." +
+                            "No course codes with titles were found. A class routine lists codes only, so use a course list that prints each code next to its title." +
                                 if (hasKey) " Connect to the internet to try Gemini." else " Add a free Gemini key in Settings for a harder list.",
                         ),
                     )
