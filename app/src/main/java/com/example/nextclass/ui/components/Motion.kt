@@ -91,7 +91,7 @@ fun NcCard(
     borderColor: androidx.compose.ui.graphics.Color = NcTheme.extras.hairline,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(8.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()

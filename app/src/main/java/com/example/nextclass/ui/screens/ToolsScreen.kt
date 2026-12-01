@@ -188,7 +188,7 @@ fun ToolsScreen(
 
 @Composable
 private fun Section(label: String, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(8.dp)
     Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
         MicroLabel(text = label, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
         Column(

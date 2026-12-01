@@ -645,7 +645,7 @@ private fun TopBar(
 /** Shown on Today while a study timer is running or paused. */
 @Composable
 private fun FocusBanner(focus: FocusSession, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(8.dp)
     val left = (focus.leftSec(System.currentTimeMillis()) + 59) / 60
     Row(
         modifier = modifier

@@ -87,7 +87,7 @@ fun SelectPill(
     marker: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(6.dp)
     val background by animateColorAsState(
         targetValue = if (selected) colors.onSurface else Color.Transparent,
         animationSpec = tween(200),
@@ -147,7 +147,7 @@ fun PrimaryButton(
         enabled = enabled,
         interactionSource = source,
         modifier = modifier.height(50.dp).pressScale(source),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(8.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -173,7 +173,7 @@ fun SecondaryButton(
         enabled = enabled,
         interactionSource = source,
         modifier = modifier.height(50.dp).pressScale(source),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(8.dp),
         border = BorderStroke(1.dp, NcTheme.extras.hairline),
         colors = ButtonDefaults.outlinedButtonColors(
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -213,7 +213,7 @@ fun NcTextField(
         singleLine = singleLine,
         minLines = minLines,
         isError = isError,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(8.dp),
         textStyle = NcText.Body.copy(color = colors.onSurface),
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         visualTransformation = visualTransformation,

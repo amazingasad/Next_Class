@@ -162,7 +162,7 @@ private fun SemesterRow(
     onDelete: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(8.dp)
     val border by animateColorAsState(
         targetValue = if (semester.active) colors.onSurface else NcTheme.extras.hairline,
         animationSpec = tween(220),

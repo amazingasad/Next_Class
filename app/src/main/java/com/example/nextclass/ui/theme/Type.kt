@@ -2,18 +2,21 @@ package com.example.nextclass.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /** Editorial scale: tight display figures, tabular clocks, tracked uppercase micro-labels. */
 object NcText {
     val Display = TextStyle(
+        fontFamily = FontFamily.Serif,
         fontSize = 32.sp,
         lineHeight = 36.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = (-0.5).sp,
     )
     val Headline = TextStyle(
+        fontFamily = FontFamily.Serif,
         fontSize = 22.sp,
         lineHeight = 28.sp,
         fontWeight = FontWeight.SemiBold,
@@ -31,16 +34,18 @@ object NcText {
         fontWeight = FontWeight.Normal,
     )
     val Time = TextStyle(
-        fontSize = 13.sp,
+        fontFamily = FontFamily.Monospace,
+        fontSize = 12.sp,
         lineHeight = 18.sp,
         fontWeight = FontWeight.Medium,
         fontFeatureSettings = "tnum",
     )
     val Micro = TextStyle(
-        fontSize = 11.sp,
+        fontFamily = FontFamily.Monospace,
+        fontSize = 10.5.sp,
         lineHeight = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 1.2.sp,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = 1.4.sp,
         fontFeatureSettings = "tnum",
     )
 }
