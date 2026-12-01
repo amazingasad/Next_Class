@@ -17,6 +17,12 @@ android {
         val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = runNumber
         versionName = "1.0.$runNumber"
+
+        // Phones from the last several years are all 64-bit ARM. Shipping only that drops the other
+        // three copies of the on-device text recognition libraries from the APK.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     signingConfigs {
