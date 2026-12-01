@@ -18,6 +18,7 @@ object TimetableParser {
         "friday" to 5, "saturday" to 6, "sunday" to 7,
     )
     private val ORDINAL = Regex("^(\\d{1,2})(st|nd|rd|th)$", RegexOption.IGNORE_CASE)
+    private val OCR_ORDINAL = Regex("^([1-9IlSGB|is])(st|nd|rd|th)$")
     private val YEAR_LINE = Regex("^(\\d)(?:st|nd|rd|th)\\s+Year$", RegexOption.IGNORE_CASE)
     private val SEM_LINE = Regex("^(Odd|Even)\\s+Sem(?:ester)?$", RegexOption.IGNORE_CASE)
     private val SEC_LINE = Regex("^Sec(?:tion)?\\.?\\s*([A-Za-z])$", RegexOption.IGNORE_CASE)
@@ -46,11 +47,16 @@ object TimetableParser {
         val warnings = ArrayList<String>()
         val blocksByPage = pages.map { page -> findBlocks(page.words, warnings) }
         val fallbackTimes = blocksByPage.flatten().firstNotNullOfOrNull { it.times }
+        val seen = "Read ${pages.sumOf { it.words.size }} words, ${pages.sumOf { p -> p.words.count { DAYS.containsKey(it.text.lowercase().trim(':', ',', '.', ')')) } }} day names."
         if (blocksByPage.all { it.isEmpty() }) {
-            return OfflineOutcome.NotATimetable("No day and period headers were found on the page.")
+            return OfflineOutcome.NotATimetable(
+                "No day and period headers were found. $seen Use a sharp, straight-on photo of one page, or a PDF.",
+            )
         }
         if (fallbackTimes == null) {
-            return OfflineOutcome.NotATimetable("The period times could not be read.")
+            return OfflineOutcome.NotATimetable(
+                "The period times in the header could not be read. $seen Use a sharper photo or a PDF.",
+            )
         }
 
         val cells = ArrayList<OfflineCell>()
@@ -165,7 +171,7 @@ object TimetableParser {
         val h = rowHeight(words)
         val dayWords = words.filter { DAYS.containsKey(it.text.lowercase().trim(':', ',', '.')) }
         val ordinals = words.filter { word ->
-            ORDINAL.matches(word.text) && words.none { other ->
+            ordinalNumber(word.text) != null && words.none { other ->
                 other.text.equals("Year", true) &&
                     abs(other.centerY - word.centerY) < word.height * 0.6f &&
                     other.left >= word.right - 1f && other.left - word.right < word.height * 3f
@@ -185,15 +191,16 @@ object TimetableParser {
             val sorted = row.sortedBy { it.centerX }
             val groups = ArrayList<MutableList<OcrWord>>()
             for (word in sorted) {
-                val number = ORDINAL.matchEntire(word.text)!!.groupValues[1].toInt()
+                val number = ordinalNumber(word.text)!!
                 val current = groups.lastOrNull()
-                val previous = current?.lastOrNull()?.let { ORDINAL.matchEntire(it.text)!!.groupValues[1].toInt() }
+                val previous = current?.lastOrNull()?.let { ordinalNumber(it.text)!! }
                 if (current == null || previous == null || number <= previous) groups += mutableListOf(word) else current += word
             }
             for (group in groups) {
-                val numbers = group.map { ORDINAL.matchEntire(it.text)!!.groupValues[1].toInt() }
-                if (group.size < 5 || numbers != (1..group.size).toList()) continue
-                val centers = group.map { it.centerX }
+                val numbers = group.map { ordinalNumber(it.text)!! }
+                if (group.size < 5) continue
+                // OCR can miss or garble a few ordinals; the rest still fix the column grid.
+                val centers = fillColumns(numbers, group.map { it.centerX }) ?: continue
                 val rowTop = group.minOf { it.top }
                 val rowBottom = group.maxOf { it.bottom }
                 val middle = (centers.first() + centers.last()) / 2f
@@ -206,17 +213,47 @@ object TimetableParser {
                 }
                 val day = DAYS.getValue(title.text.lowercase().trim(':', ',', '.'))
                 val colWidth = (centers.last() - centers.first()) / (centers.size - 1)
+                val periods = centers.size
                 val timeWords = words.filter {
                     TIME.containsMatchIn(it.text) &&
                         it.centerY > rowBottom && it.centerY < rowBottom + h * 3f &&
                         it.centerX > centers.first() - colWidth / 2f && it.centerX < centers.last() + colWidth / 2f
                 }.sortedBy { it.centerX }
-                val times = parseTimes(timeWords.joinToString(" ") { it.text }, group.size)
+                val times = parseTimes(timeWords.joinToString(" ") { it.text }, periods)
                 val bottom = timeWords.maxOfOrNull { it.bottom } ?: rowBottom
                 blocks += Block(centers, day, bottom, times)
             }
         }
         return blocks
+    }
+
+    /** The period number of an ordinal word, forgiving the usual OCR slips (Ist, lst, Sth, Gth). */
+    private fun ordinalNumber(text: String): Int? {
+        val match = OCR_ORDINAL.matchEntire(text.trim()) ?: return null
+        val digit = when (match.groupValues[1]) {
+            "I", "l", "|", "i" -> 1
+            "S", "s" -> 5
+            "G" -> 6
+            "B" -> 8
+            else -> match.groupValues[1].toInt()
+        }
+        return digit.takeIf { it in 1..9 }
+    }
+
+    /**
+     * Column centres for periods 1..last from the ordinals that were found. Missing ones are placed by the
+     * regular spacing of the found ones. Returns null when the found ones do not sit on an even grid.
+     */
+    private fun fillColumns(numbers: List<Int>, found: List<Float>): List<Float>? {
+        val last = numbers.last()
+        if (last < 5 || numbers.size < 5) return null
+        val span = numbers.last() - numbers.first()
+        if (span <= 0) return null
+        val step = (found.last() - found.first()) / span
+        if (step <= 0f) return null
+        val predicted = { n: Int -> found.first() + (n - numbers.first()) * step }
+        numbers.forEachIndexed { i, n -> if (abs(found[i] - predicted(n)) > step * 0.3f) return null }
+        return (1..last).map { predicted(it) }
     }
 
     /** Pairs the clock times printed in the header into periods, working out am and pm from the order. */
